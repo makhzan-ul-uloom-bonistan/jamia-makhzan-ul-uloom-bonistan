@@ -181,6 +181,27 @@
       .drawer-item.books{color:var(--blue);}
       .drawer-foot{padding:14px 20px;font-size:14px;color:var(--muted);text-align:center;line-height:1.8;}
 
+      /* ---------- متن کا سائز (A- / A+) ---------- */
+      .size-row{
+        display:flex;align-items:center;gap:10px;
+        padding:14px 20px;border-bottom:1px solid var(--line);
+        background:var(--surface-2);
+      }
+      .size-row .size-label{flex:1;font-size:17px;font-weight:700;color:var(--blue);}
+      .size-btn{
+        font-family:inherit;cursor:pointer;
+        width:40px;height:40px;border-radius:50%;
+        font-size:20px;font-weight:700;line-height:1;
+        color:#f2f6ff;background:linear-gradient(160deg,var(--blue-2),var(--blue));
+        border:2px solid var(--gold-2);
+        display:flex;align-items:center;justify-content:center;
+      }
+      .size-val{
+        min-width:52px;text-align:center;cursor:pointer;
+        font-size:17px;font-weight:700;color:var(--ink);
+      }
+      @media print{ header.site,.ticker,main,footer.site{zoom:1 !important;} }
+
       /* ---------- کتب (PDF) ---------- */
       .book-group-title{
         font-size:20px;font-weight:700;color:var(--blue);line-height:2;
@@ -543,6 +564,12 @@
         <div class="drawer-head">
           <span class="drawer-title">جامعہ مخزن العلوم</span>
           <button class="drawer-close" id="drawer-close" aria-label="بند کریں">✕</button>
+        </div>
+        <div class="size-row">
+          <span class="size-label">متن کا سائز</span>
+          <button type="button" class="size-btn" id="size-minus" aria-label="سائز چھوٹا کریں">-</button>
+          <span class="size-val" id="size-val" title="اصل سائز پر واپس جائیں">100%</span>
+          <button type="button" class="size-btn" id="size-plus" aria-label="سائز بڑا کریں">+</button>
         </div>
         <button class="drawer-item" data-target="sec-taaruf"><span class="di">📖</span> تعارف</button>
         <button class="drawer-item" data-target="sec-dars"><span class="di">🎓</span> درسِ نظامی</button>
@@ -1126,6 +1153,35 @@
           closeDrawer();
         });
       });
+
+      // متن کا سائز (A- / A+): سارا صفحہ چھوٹا/بڑا کریں، پسند محفوظ رہتی ہے
+      // مینیو (drawer) کو زوم سے باہر رکھا ہے تاکہ وہ ہر سائز پر ٹھیک کھلے
+      var SIZE_LEVELS = [0.8, 0.9, 1, 1.1, 1.2, 1.3];
+      var sizeIdx = 2;
+      try {
+        var savedSize = parseFloat(localStorage.getItem("jamia-text-size"));
+        if (SIZE_LEVELS.indexOf(savedSize) >= 0) sizeIdx = SIZE_LEVELS.indexOf(savedSize);
+      } catch (e) {}
+      function applySize() {
+        var z = SIZE_LEVELS[sizeIdx];
+        ["header.site", ".ticker", "main", "footer.site"].forEach(function (sel) {
+          var el = document.querySelector(sel);
+          if (el) el.style.zoom = z;
+        });
+        var sv = document.getElementById("size-val");
+        if (sv) sv.textContent = Math.round(z * 100) + "%";
+        try { localStorage.setItem("jamia-text-size", String(z)); } catch (e) {}
+      }
+      document.getElementById("size-minus").addEventListener("click", function () {
+        if (sizeIdx > 0) { sizeIdx--; applySize(); }
+      });
+      document.getElementById("size-plus").addEventListener("click", function () {
+        if (sizeIdx < SIZE_LEVELS.length - 1) { sizeIdx++; applySize(); }
+      });
+      document.getElementById("size-val").addEventListener("click", function () {
+        sizeIdx = 2; applySize();
+      });
+      applySize();
 
       // کتب (PDF): نئی کتاب شامل کرنی ہو تو نیچے فہرست میں ایک سطر بڑھا دیں —
       // {t:"کتاب کا نام", f:"assets/books/فائل.pdf"} — فائل assets/books/ میں رکھیں۔
