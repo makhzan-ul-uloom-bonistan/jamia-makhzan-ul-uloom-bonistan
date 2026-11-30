@@ -1,0 +1,47 @@
+.rcard{position:relative;max-width:760px;margin:0 auto;background:#fff;color:#000;font-family:'Amiri',serif;direction:rtl;text-align:center;border:3px solid #7f1d1d;outline:1px solid #7f1d1d;outline-offset:5px;padding:26px 34px 22px;box-sizing:border-box;overflow:hidden;}
+.rcard .wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:.07;pointer-events:none;}
+.rcard .wm img{width:430px;height:430px;object-fit:contain;}
+.rcard .rbody{position:relative;z-index:1;}
+.rcard .rhead{position:relative;min-height:112px;text-align:center;}
+.rcard .rlogo{position:absolute;top:0;right:0;width:104px;height:104px;border-radius:50%;object-fit:cover;border:2px solid #7f1d1d;background:#fff;}
+.rcard .rtitle{font-family:'UL Sajid Heading','Amiri',serif;font-size:30px;font-weight:400;line-height:2;color:#7f1d1d;}
+.rcard .rsub{font-size:20px;font-weight:700;line-height:2;color:#000;}
+.rcard .rstatus{font-size:17px;line-height:1.8;color:#666;font-weight:700;}
+.rcard .rstatus.bad{color:#8a1f1f;}
+.rcard .rrule{border-top:2px solid #7f1d1d;margin:12px 0 6px;}
+.rcard .rinfo{text-align:right;margin-bottom:6px;}
+.rcard .rinfo .row{display:flex;justify-content:space-between;gap:16px;border-bottom:1px dotted #999;padding:3px 2px;line-height:2;font-size:17px;}
+.rcard .rinfo .lab{color:#7f1d1d;font-weight:700;white-space:nowrap;}
+.rcard .rinfo .val{font-weight:700;}
+.rcard .rmarks{width:68%;min-width:340px;margin:12px auto 0;border-collapse:collapse;}
+.rcard .rmarks th,.rcard .rmarks td{border:2px solid #7f1d1d;padding:4px 10px;text-align:center;font-weight:700;font-size:16px;line-height:1.9;}
+.rcard .rmarks td.u{text-decoration:underline;}
+.rcard .rsum{width:100%;border-collapse:collapse;margin-top:14px;}
+.rcard .rsum th,.rcard .rsum td{border:2px solid #7f1d1d;padding:6px 8px;text-align:center;font-weight:700;font-size:16px;line-height:1.9;}
+.rcard .rnote{margin-top:10px;font-size:15px;font-weight:700;color:#8a1f1f;line-height:1.9;text-align:center;}
+.rcard .rfoot{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-top:20px;direction:ltr;}
+.rcard .rvcode{font-size:13px;color:#666;text-align:left;direction:ltr;line-height:1.6;}
+.rcard .rqr{width:96px;height:96px;overflow:hidden;flex:0 0 auto;}
+.rcard .rqr img,.rcard .rqr canvas{width:96px;height:96px;display:block;}
+.rcard .rsign{display:flex;justify-content:space-between;margin-top:30px;padding:0 30px;}
+.rcard .rsign div{border-top:1.5px solid #000;padding-top:4px;font-weight:700;font-size:17px;line-height:2;min-width:140px;text-align:center;}
+@media print{
+  .rcard{border-width:2px;max-width:100%;padding:14px 28px 12px;}
+  .rcard .rhead{min-height:0;}
+  .rcard .rtitle{font-size:26px;line-height:1.8;}
+  .rcard .rsub{font-size:18px;line-height:1.8;}
+  .rcard .rstatus{font-size:16px;line-height:1.7;}
+  .rcard .rrule{margin:8px 0 4px;}
+  .rcard .rinfo{margin-bottom:4px;}
+  .rcard .rinfo .row{padding:2px;line-height:1.8;}
+  .rcard .rmarks{margin-top:8px;}
+  .rcard .rmarks th,.rcard .rmarks td{padding:3px 10px;line-height:1.7;}
+  .rcard .rsum{margin-top:10px;}
+  .rcard .rsum th,.rcard .rsum td{padding:4px 8px;line-height:1.7;}
+  .rcard .rnote{margin-top:6px;line-height:1.7;}
+  .rcard .rfoot{margin-top:12px;}
+  .rcard .rqr{width:80px;height:80px;}
+  .rcard .rqr img,.rcard .rqr canvas{width:80px;height:80px;}
+  .rcard .rsign{margin-top:16px;}
+  .rcard .rsign div{line-height:1.8;}
+}
