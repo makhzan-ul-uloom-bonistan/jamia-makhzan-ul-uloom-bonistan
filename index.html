@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="description" content="جامعہ مخزن العلوم بونستان پنجگور — ہوم پیج: تعارف، درسِ نظامی، نتائج، اعلانات، داخلہ فارم اور ویڈیو۔" />
+    <meta name="description" content="جامعہ مخزن العلوم بونستان پنجگور — ہوم پیج: تعارف، درسِ نظامی، نتائج، اعلانات، داخلہ فارم، کتب اور ویڈیو۔" />
     <link rel="icon" href="assets/icons/icon-192.png" />
     <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
     <link rel="manifest" href="manifest.json" />
@@ -135,6 +135,72 @@
       .panel-sec{display:none;}
       .panel-sec.active{display:block;}
       .panel .empty{min-height:180px;}
+
+      /* ---------- تین ڈاٹ والا مینیو (drawer) ---------- */
+      .menu-btn{
+        flex:0 0 auto;width:46px;height:46px;border-radius:50%;
+        font-family:inherit;cursor:pointer;font-size:26px;font-weight:700;line-height:1;
+        color:#f2f6ff;background:linear-gradient(160deg,var(--blue-2),var(--blue));
+        border:3px solid var(--gold-2);box-shadow:var(--shadow-md);
+        display:flex;align-items:center;justify-content:center;
+        transition:transform .25s ease;
+      }
+      .menu-btn:hover{transform:scale(1.08);}
+      .drawer-overlay{
+        position:fixed;inset:0;background:rgba(5,20,45,.55);z-index:90;
+        opacity:0;pointer-events:none;transition:opacity .3s ease;
+      }
+      .drawer-overlay.show{opacity:1;pointer-events:auto;}
+      .drawer{
+        position:fixed;top:0;bottom:0;left:0;width:min(300px,84vw);z-index:100;
+        background:var(--surface);box-shadow:0 0 40px rgba(0,0,0,.35);
+        transform:translateX(-105%);transition:transform .3s ease;
+        display:flex;flex-direction:column;overflow-y:auto;
+      }
+      .drawer.open{transform:translateX(0);}
+      .drawer-head{
+        display:flex;align-items:center;justify-content:space-between;gap:10px;
+        background:linear-gradient(160deg,var(--blue-2),var(--blue));
+        color:#f2f6ff;padding:16px 18px;
+      }
+      .drawer-title{font-size:18px;font-weight:700;line-height:1.8;}
+      .drawer-close{
+        font-family:inherit;cursor:pointer;font-size:18px;font-weight:700;
+        width:36px;height:36px;border-radius:50%;border:2px solid var(--gold-2);
+        background:transparent;color:#f2f6ff;line-height:1;
+      }
+      .drawer-item{
+        font-family:inherit;cursor:pointer;text-align:right;
+        display:flex;align-items:center;gap:12px;width:100%;
+        font-size:18px;font-weight:700;line-height:2;color:var(--ink);
+        background:transparent;border:none;border-bottom:1px solid var(--line);
+        padding:12px 20px;
+      }
+      .drawer-item:hover{background:var(--surface-2);}
+      .drawer-item .di{font-size:20px;line-height:1;}
+      .drawer-item.books{color:var(--blue);}
+      .drawer-foot{padding:14px 20px;font-size:14px;color:var(--muted);text-align:center;line-height:1.8;}
+
+      /* ---------- کتب (PDF) ---------- */
+      .book-group-title{
+        font-size:20px;font-weight:700;color:var(--blue);line-height:2;
+        border-bottom:2px solid var(--gold-2);margin:18px 0 10px;
+      }
+      .book-row{
+        display:flex;align-items:center;gap:12px;
+        background:var(--surface-2);border:1px solid var(--line);border-radius:12px;
+        padding:10px 14px;margin-bottom:8px;
+      }
+      .book-row .pdf-badge{
+        flex:0 0 auto;font-size:13px;font-weight:700;color:#fff;background:#b3261e;
+        border-radius:6px;padding:2px 8px;direction:ltr;
+      }
+      .book-row .book-name{flex:1;font-size:17px;font-weight:700;line-height:1.9;}
+      .book-row a{
+        flex:0 0 auto;text-decoration:none;font-size:15px;font-weight:700;
+        color:#f2f6ff;background:linear-gradient(160deg,var(--blue-2),var(--blue));
+        border-radius:8px;padding:4px 14px;
+      }
 
       .subtabs{display:flex;gap:10px;margin-bottom:16px;}
       .subtab{
@@ -467,8 +533,26 @@
             </span>
           </div>
           <span class="founder-name" id="founder-name">محمد طیب بلوچ</span>
+          <button class="menu-btn" id="menu-btn" aria-label="مینیو کھولیں">⋮</button>
         </div>
       </header>
+
+      <!-- تین ڈاٹ والا مینیو: سائیڈ سے کھلنے والا دراز -->
+      <div class="drawer-overlay" id="drawer-overlay"></div>
+      <nav class="drawer" id="drawer" aria-label="سائٹ مینیو">
+        <div class="drawer-head">
+          <span class="drawer-title">جامعہ مخزن العلوم</span>
+          <button class="drawer-close" id="drawer-close" aria-label="بند کریں">✕</button>
+        </div>
+        <button class="drawer-item" data-target="sec-taaruf"><span class="di">📖</span> تعارف</button>
+        <button class="drawer-item" data-target="sec-dars"><span class="di">🎓</span> درسِ نظامی</button>
+        <button class="drawer-item" data-target="sec-natayij"><span class="di">🏅</span> نتائج</button>
+        <button class="drawer-item" data-target="sec-ilanat"><span class="di">📢</span> اعلانات</button>
+        <button class="drawer-item" data-target="sec-video"><span class="di">🎬</span> ویڈیو</button>
+        <button class="drawer-item" data-target="sec-dakhla"><span class="di">📝</span> داخلہ فارم</button>
+        <button class="drawer-item books" data-target="sec-kutub"><span class="di">📚</span> کتب (PDF)</button>
+        <div class="drawer-foot">جامعہ مخزن العلوم بونستان پنجگور</div>
+      </nav>
 
       <!-- News ticker: madrasa announcements scroll right to left -->
       <div class="ticker" id="ticker">
@@ -876,6 +960,17 @@
           </section>
 
           
+          <section class="panel-sec" id="sec-kutub">
+            <div class="box-head">
+              <span class="ic"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#d9b64a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg></span>
+              <h2>کتب (PDF)</h2><span class="num">۷</span>
+            </div>
+            <p class="tpara" style="text-align:center;">اساتذہ اور مدرسے کی کتابیں یہاں PDF کی صورت میں رکھی جائیں گی — کتاب پر دبائیں تو وہ کھل جائے گی۔</p>
+            <h3 class="book-group-title">اساتذہ کی کتب</h3>
+            <div id="books-teachers"></div>
+            <h3 class="book-group-title">مدرسے کی کتب</h3>
+            <div id="books-jamia"></div>
+          </section>
         </div>
 
         <!-- QR لنک سے کھلنے والی انفرادی نتیجہ شیٹ یہاں دکھائی جاتی ہے -->
@@ -997,14 +1092,59 @@
       applyGlow();
       setInterval(applyGlow, 3000);
 
+      // کسی بھی حصے کو کھولنا — گول بٹن اور مینیو دونوں یہی استعمال کرتے ہیں
+      function showSection(id) {
+        document.querySelectorAll(".circle-btn").forEach(function (b) { b.classList.remove("active"); });
+        var btn = document.querySelector('.circle-btn[data-target="' + id + '"]');
+        if (btn) btn.classList.add("active");
+        document.querySelectorAll(".panel-sec").forEach(function (sec) { sec.classList.remove("active"); });
+        document.getElementById(id).classList.add("active");
+      }
+
       document.querySelectorAll(".circle-btn").forEach(function (btn) {
         btn.addEventListener("click", function () {
-          document.querySelectorAll(".circle-btn").forEach(function (b) { b.classList.remove("active"); });
-          btn.classList.add("active");
-          document.querySelectorAll(".panel-sec").forEach(function (sec) { sec.classList.remove("active"); });
-          document.getElementById(btn.getAttribute("data-target")).classList.add("active");
+          showSection(btn.getAttribute("data-target"));
         });
       });
+
+      // تین ڈاٹ والا مینیو (drawer): کھولنا، بند کرنا، کسی چیز پر دبانا
+      var drawer = document.getElementById("drawer");
+      var drawerOverlay = document.getElementById("drawer-overlay");
+      function closeDrawer() {
+        drawer.classList.remove("open");
+        drawerOverlay.classList.remove("show");
+      }
+      document.getElementById("menu-btn").addEventListener("click", function () {
+        drawer.classList.add("open");
+        drawerOverlay.classList.add("show");
+      });
+      document.getElementById("drawer-close").addEventListener("click", closeDrawer);
+      drawerOverlay.addEventListener("click", closeDrawer);
+      document.querySelectorAll(".drawer-item").forEach(function (it) {
+        it.addEventListener("click", function () {
+          showSection(it.getAttribute("data-target"));
+          closeDrawer();
+        });
+      });
+
+      // کتب (PDF): نئی کتاب شامل کرنی ہو تو نیچے فہرست میں ایک سطر بڑھا دیں —
+      // {t:"کتاب کا نام", f:"assets/books/فائل.pdf"} — فائل assets/books/ میں رکھیں۔
+      var BOOKS = { teachers: [], jamia: [] };
+      function renderBooks() {
+        [["books-teachers", BOOKS.teachers], ["books-jamia", BOOKS.jamia]].forEach(function (pair) {
+          var box = document.getElementById(pair[0]);
+          var list = pair[1];
+          if (!list.length) {
+            box.innerHTML = '<p class="tpara" style="text-align:center;color:var(--muted);">ابھی کوئی کتاب شامل نہیں کی گئی۔</p>';
+            return;
+          }
+          box.innerHTML = list.map(function (b) {
+            return '<div class="book-row"><span class="pdf-badge">PDF</span><span class="book-name"></span><a href="' + b.f + '" target="_blank" rel="noopener">کھولیں</a></div>';
+          }).join("");
+          box.querySelectorAll(".book-name").forEach(function (el, i) { el.textContent = list[i].t; });
+        });
+      }
+      renderBooks();
 
       // اصل نتائج — چار ماہی امتحان 1448ھ، طیب کی بھیجی 11 رزلٹ شیٹوں سے (94 طلبہ)۔
       // اولیٰ کی شیٹ خراب فائل تھی اس لیے اس کے طلبہ ابھی شامل نہیں — طیب دوبارہ بھیجیں گے۔
