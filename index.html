@@ -196,10 +196,6 @@
         border:2px solid var(--gold-2);
         display:flex;align-items:center;justify-content:center;
       }
-      .size-val{
-        min-width:52px;text-align:center;cursor:pointer;
-        font-size:17px;font-weight:700;color:var(--ink);
-      }
       @media print{ header.site,.ticker,main,footer.site{zoom:1 !important;} }
 
       /* ---------- کتب (PDF) ---------- */
@@ -568,7 +564,6 @@
         <div class="size-row">
           <span class="size-label">متن کا سائز</span>
           <button type="button" class="size-btn" id="size-minus" aria-label="سائز چھوٹا کریں">-</button>
-          <span class="size-val" id="size-val" title="اصل سائز پر واپس جائیں">100%</span>
           <button type="button" class="size-btn" id="size-plus" aria-label="سائز بڑا کریں">+</button>
         </div>
         <button class="drawer-item" data-target="sec-taaruf"><span class="di">📖</span> تعارف</button>
@@ -1168,8 +1163,6 @@
           var el = document.querySelector(sel);
           if (el) el.style.zoom = z;
         });
-        var sv = document.getElementById("size-val");
-        if (sv) sv.textContent = Math.round(z * 100) + "%";
         try { localStorage.setItem("jamia-text-size", String(z)); } catch (e) {}
       }
       document.getElementById("size-minus").addEventListener("click", function () {
@@ -1177,9 +1170,6 @@
       });
       document.getElementById("size-plus").addEventListener("click", function () {
         if (sizeIdx < SIZE_LEVELS.length - 1) { sizeIdx++; applySize(); }
-      });
-      document.getElementById("size-val").addEventListener("click", function () {
-        sizeIdx = 2; applySize();
       });
       applySize();
 
