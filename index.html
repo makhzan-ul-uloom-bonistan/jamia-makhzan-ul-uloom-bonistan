@@ -198,11 +198,7 @@
       }
       @media print{ header.site,.ticker,main,footer.site{zoom:1 !important;} }
 
-      /* ---------- کتب (PDF) ---------- */
-      .book-group-title{
-        font-size:20px;font-weight:700;color:var(--blue);line-height:2;
-        border-bottom:2px solid var(--gold-2);margin:18px 0 10px;
-      }
+      /* ---------- کتب (PDF) — صرف پڑھنے کے لیے، ڈاؤن لوڈ نہیں ---------- */
       .book-row{
         display:flex;align-items:center;gap:12px;
         background:var(--surface-2);border:1px solid var(--line);border-radius:12px;
@@ -213,10 +209,26 @@
         border-radius:6px;padding:2px 8px;direction:ltr;
       }
       .book-row .book-name{flex:1;font-size:17px;font-weight:700;line-height:1.9;}
-      .book-row a{
-        flex:0 0 auto;text-decoration:none;font-size:15px;font-weight:700;
+      .book-row button{
+        flex:0 0 auto;font-family:inherit;cursor:pointer;font-size:15px;font-weight:700;
         color:#f2f6ff;background:linear-gradient(160deg,var(--blue-2),var(--blue));
-        border-radius:8px;padding:4px 14px;
+        border:2px solid var(--gold-2);border-radius:8px;padding:4px 14px;
+      }
+      .book-viewer{margin-top:14px;}
+      .book-viewer-bar{
+        display:flex;align-items:center;justify-content:space-between;gap:12px;
+        background:linear-gradient(160deg,var(--blue-2),var(--blue));color:#f2f6ff;
+        border-radius:12px 12px 0 0;padding:8px 14px;
+      }
+      .book-viewer-bar span{font-size:17px;font-weight:700;line-height:1.9;}
+      .book-viewer-bar button{
+        font-family:inherit;cursor:pointer;font-size:18px;font-weight:700;line-height:1;
+        color:#f2f6ff;background:transparent;border:2px solid var(--gold-2);border-radius:50%;
+        width:32px;height:32px;display:flex;align-items:center;justify-content:center;
+      }
+      .book-viewer iframe{
+        display:block;width:100%;height:72vh;min-height:420px;
+        border:2px solid var(--blue);border-top:none;border-radius:0 0 12px 12px;background:#fff;
       }
 
       .subtabs{display:flex;gap:10px;margin-bottom:16px;}
@@ -1006,11 +1018,15 @@
               <span class="ic"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#d9b64a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg></span>
               <h2>کتب (PDF)</h2><span class="num">۷</span>
             </div>
-            <p class="tpara" style="text-align:center;">اساتذہ اور مدرسے کی کتابیں یہاں PDF کی صورت میں رکھی جائیں گی — کتاب پر دبائیں تو وہ کھل جائے گی۔</p>
-            <h3 class="book-group-title">اساتذہ کی کتب</h3>
-            <div id="books-teachers"></div>
-            <h3 class="book-group-title">مدرسے کی کتب</h3>
-            <div id="books-jamia"></div>
+            <p class="tpara" style="text-align:center;">کتابیں یہاں PDF کی صورت میں رکھی جائیں گی — کتاب پر دبائیں تو وہ پڑھنے کے لیے کھل جائے گی۔</p>
+            <div id="books-list"></div>
+            <div id="book-viewer" class="book-viewer" style="display:none">
+              <div class="book-viewer-bar">
+                <span id="book-viewer-title"></span>
+                <button type="button" id="book-viewer-close" aria-label="بند کریں">✕</button>
+              </div>
+              <iframe id="book-viewer-frame" title="کتاب" oncontextmenu="return false;"></iframe>
+            </div>
           </section>
         </div>
 
@@ -1194,21 +1210,38 @@
 
       // کتب (PDF): نئی کتاب شامل کرنی ہو تو نیچے فہرست میں ایک سطر بڑھا دیں —
       // {t:"کتاب کا نام", f:"assets/books/فائل.pdf"} — فائل assets/books/ میں رکھیں۔
-      var BOOKS = { teachers: [], jamia: [] };
+      // کتاب صرف پڑھنے کے لیے کھلتی ہے (ویوئر میں، ٹول بار چھپا ہوا) — ڈاؤن لوڈ کا بٹن نہیں ہے۔
+      var BOOKS = [];
       function renderBooks() {
-        [["books-teachers", BOOKS.teachers], ["books-jamia", BOOKS.jamia]].forEach(function (pair) {
-          var box = document.getElementById(pair[0]);
-          var list = pair[1];
-          if (!list.length) {
-            box.innerHTML = '<p class="tpara" style="text-align:center;color:var(--muted);">ابھی کوئی کتاب شامل نہیں کی گئی۔</p>';
-            return;
-          }
-          box.innerHTML = list.map(function (b) {
-            return '<div class="book-row"><span class="pdf-badge">PDF</span><span class="book-name"></span><a href="' + b.f + '" target="_blank" rel="noopener">کھولیں</a></div>';
-          }).join("");
-          box.querySelectorAll(".book-name").forEach(function (el, i) { el.textContent = list[i].t; });
-        });
+        var box = document.getElementById("books-list");
+        if (!BOOKS.length) {
+          box.innerHTML = '<p class="tpara" style="text-align:center;color:var(--muted);">ابھی کوئی کتاب شامل نہیں کی گئی۔</p>';
+          return;
+        }
+        box.innerHTML = BOOKS.map(function (b, i) {
+          return '<div class="book-row"><span class="pdf-badge">PDF</span><span class="book-name"></span><button type="button" onclick="openBook(' + i + ')">پڑھیں</button></div>';
+        }).join("");
+        box.querySelectorAll(".book-name").forEach(function (el, i) { el.textContent = BOOKS[i].t; });
       }
+      function openBook(i) {
+        var b = BOOKS[i];
+        if (!b) return;
+        document.getElementById("book-viewer-title").textContent = b.t;
+        var fr = document.getElementById("book-viewer-frame");
+        fr.src = b.f + "#toolbar=0";
+        document.getElementById("books-list").style.display = "none";
+        var v = document.getElementById("book-viewer");
+        v.style.display = "";
+        v.scrollIntoView();
+      }
+      function closeBook() {
+        document.getElementById("book-viewer-frame").src = "about:blank";
+        document.getElementById("book-viewer").style.display = "none";
+        var list = document.getElementById("books-list");
+        list.style.display = "";
+        list.scrollIntoView();
+      }
+      document.getElementById("book-viewer-close").addEventListener("click", closeBook);
       renderBooks();
 
       // اصل نتائج — چار ماہی امتحان 1448ھ، طیب کی بھیجی 11 رزلٹ شیٹوں سے (94 طلبہ)۔
