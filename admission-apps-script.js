@@ -44,6 +44,48 @@ function out_(obj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
+// ---------- ویب سائٹ شمار (ویزٹ + پسندیدگی) ----------
+// "شمار" ٹیب: A1=کھولے گئے (ویزٹ)، B1=پسندیدگی (دل)؛ A2/B2 = تعداد (0 سے شروع)۔
+// یہ عوامی ہیں (ٹوکن کے بغیر) — سائٹ ہر کھلنے پر visit اور دل دبانے پر like بلاتی ہے۔
+// دل ایک براؤزر میں صرف ایک بار — سائٹ localStorage سے روکتی ہے (سرور پر کوئی شناخت نہیں)۔
+var STATS_NAME = "شمار";
+
+function statsSheet_() {
+  var ss = SpreadsheetApp.openById(SHEET_ID);
+  var sh = ss.getSheetByName(STATS_NAME);
+  if (!sh) {
+    sh = ss.insertSheet(STATS_NAME);
+    sh.getRange(1, 1).setValue("کھولے گئے (ویزٹ)");
+    sh.getRange(1, 2).setValue("پسندیدگی (دل)");
+    sh.getRange(2, 1).setValue(0);
+    sh.getRange(2, 2).setValue(0);
+  }
+  return sh;
+}
+
+function statsGet_() {
+  var sh = statsSheet_();
+  var v = sh.getRange(2, 1).getValue();
+  var l = sh.getRange(2, 2).getValue();
+  return { visits: Number(v) || 0, likes: Number(l) || 0 };
+}
+
+function statsBump_(col) {
+  var lock = LockService.getScriptLock();
+  try { lock.tryLock(5000); } catch (e) {}
+  try {
+    var sh = statsSheet_();
+    var v = Number(sh.getRange(2, 1).getValue()) || 0;
+    var l = Number(sh.getRange(2, 2).getValue()) || 0;
+    if (col === 1) v += 1; else l += 1;
+    sh.getRange(2, 1).setValue(v);
+    sh.getRange(2, 2).setValue(l);
+    return { visits: v, likes: l };
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
+  }
+}
+
 // ای میل جانچنے کے لیے (ایڈیٹر سے Run کریں — پہلی بار اجازت مانگے گا)
 function testMail() {
   MailApp.sendEmail("muslemalli123@gmail.com", "جامعہ داخلہ فارم — ای میل جانچ", "یہ جامعہ کے داخلہ فارم کی ای میل جانچ ہے۔ اگر یہ ای میل ملی ہے تو خودکار ای میل کام کر رہی ہے۔");
@@ -139,6 +181,20 @@ function doGet(e) {
       if (!row0) return out_({ ok: false, error: "not found" });
       var v = sh0.getRange(row0, 1, 1, HEADERS.length).getValues()[0];
       return out_({ ok: true, name: v[2], darja: v[12], status: v[15] || "زیر غور", note: v[16], datetime: v[1] });
+    }
+
+    // ویب سائٹ شمار — عوامی (ٹوکن کے بغیر): stats (صرف پڑھیں)، visit (+1)، like (+1)
+    if (p.action === "stats") {
+      var s0 = statsGet_();
+      return out_({ ok: true, visits: s0.visits, likes: s0.likes });
+    }
+    if (p.action === "visit") {
+      var s1 = statsBump_(1);
+      return out_({ ok: true, visits: s1.visits, likes: s1.likes });
+    }
+    if (p.action === "like") {
+      var s2 = statsBump_(2);
+      return out_({ ok: true, visits: s2.visits, likes: s2.likes });
     }
 
     if (p.token !== TOKEN) return out_({ ok: false, error: "bad token" });
