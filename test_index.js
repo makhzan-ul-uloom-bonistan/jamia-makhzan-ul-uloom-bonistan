@@ -2,7 +2,7 @@
 // Logic test for the edited index.html: extract RESULTS + pure functions and verify.
 const fs = require("fs");
 const html = fs.readFileSync("/home/hatch/workspace/jamia-site/index.html", "utf-8");
-const script = html.split("<script>")[1].split("</script>")[0];
+const script = html.slice(html.indexOf("<script>") + "<script>".length, html.lastIndexOf("</script>"));
 
 function extract(re, name) {
   const m = script.match(re);
@@ -31,6 +31,11 @@ eval(extract(/function paramDarja[\s\S]*?\n      \}/, "paramDarja"));
 eval(extract(/function paramExam[\s\S]*?\n      \}/, "paramExam"));
 eval(extract(/function paramYear[\s\S]*?\n      \}/, "paramYear"));
 eval(extract(/function individualCardHTML[\s\S]*?\n      \}/, "individualCardHTML"));
+global.localStorage = { _v: "", getItem: function () { return this._v; }, setItem: function (k, v) { this._v = v; } };
+eval(extract(/var RESULT_STYLES = \[[\s\S]*?\n      \];/, "RESULT_STYLES"));
+eval(extract(/var DARJA_COLORS = \{[^}]*\};/, "DARJA_COLORS"));
+eval(extract(/function getResultStyle[\s\S]*?\n      \}/, "getResultStyle"));
+eval(extract(/function resultStyleOptions[\s\S]*?\n      \}/, "resultStyleOptions"));
 
 let fails = 0;
 function check(name, cond, extra) {
@@ -106,6 +111,23 @@ check("اعدادیہ اول: سلمان 85 42.5%", sheet2.includes("سلمان"
 const rows3 = RESULTS.filter(r => r.darja === "تمہیدیہ");
 const sheet3 = buildSheetHTML(rows3, { darja: "تمہیدیہ", exam: "چار ماہی", year: "1448ھ" });
 check("تمہیدیہ: 28 students, 4 غیر حاضر, 86.1%", sheet3.includes("کل طلباء: 28") && sheet3.includes("غیر حاضر: 4") && sheet3.includes("مجموعی فیصد: 86.1%"));
+
+// --- 15 result styles (انفرادی + مجموعی دونوں) ---
+check("15 result styles", RESULT_STYLES.length === 15);
+check("style ids unique", new Set(RESULT_STYLES.map(function (s) { return s.id; })).size === 15);
+check("bw style exists", RESULT_STYLES.some(function (s) { return s.id === "bw"; }));
+check("default style is darja", getResultStyle().id === "darja");
+check("style options html has 15", (resultStyleOptions("blue").match(/<option/g) || []).length === 15);
+localStorage._v = "blue";
+var blueSheet = buildSheetHTML(rows2, { darja: "اعدادیہ اول", exam: "چار ماہی", year: "1448ھ" });
+check("blue style: dark blue header", blueSheet.includes("background:#0a2c60"));
+check("blue style: striped rows", blueSheet.includes("background:#E8EEF7"));
+var blueCard = individualCardHTML(iqra);
+check("blue style: card accent", blueCard.includes("--rc-accent:#0a2c60"));
+localStorage._v = "mint";
+var mintSheet = buildSheetHTML(rows2, { darja: "اعدادیہ اول", exam: "چار ماہی", year: "1448ھ" });
+check("mint style: tinted rows", mintSheet.includes("background:#F0FBF4"));
+localStorage._v = "";
 
 console.log(fails === 0 ? "ALL TESTS PASSED" : fails + " TESTS FAILED");
 process.exit(fails === 0 ? 0 : 1);
