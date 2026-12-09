@@ -129,5 +129,26 @@ var mintSheet = buildSheetHTML(rows2, { darja: "اعدادیہ اول", exam: "�
 check("mint style: tinted rows", mintSheet.includes("background:#F0FBF4"));
 localStorage._v = "";
 
+
+// --- جائزہ نمبر 2 (2026-12-09) ---
+check("paramExam 5 = جائزہ نمبر 2", paramExam("5") === "جائزہ نمبر 2");
+const j2 = RESULTS.filter(r => r.exam === "جائزہ نمبر 2");
+check("jayza2 records = 7", j2.length === 7);
+check("jayza1 records still = 8", RESULTS.filter(r => r.exam === "جائزہ").length === 8);
+const j2sheet = buildSheetHTML(j2, { darja: "شعبۂ تجوید دوئم", exam: "جائزہ نمبر 2", year: "1448ھ" });
+check("jayza2 sheet: 7 students, 6 کامیاب, 0 ناکام, 1 غیر حاضر, 93.0%",
+  j2sheet.includes("کل طلباء: 7") && j2sheet.includes("کامیاب: 6") && j2sheet.includes("ناکام: 0") &&
+  j2sheet.includes("غیر حاضر: 1") && j2sheet.includes("مجموعی فیصد: 93.0%"));
+const jan = j2.find(r => r.roll === "973");
+const janCard = individualCardHTML(jan);
+check("jayza2 Muhammad Jan card: title + 96 + ممتاز + e=5 QR",
+  janCard.includes("نتیجہ کارڈ — جائزہ نمبر 2") && janCard.includes(">96<") && janCard.includes("ممتاز") &&
+  (janCard.includes("?r=973&amp;d=11&amp;e=5&amp;y=1448") || janCard.includes("?r=973&d=11&e=5&y=1448")));
+const karim = j2.find(r => r.roll === "979");
+const karimCard = individualCardHTML(karim);
+check("jayza2 Abdul Karim absent card", karim.total === null && karim.result === "غیر حاضر" && karimCard.includes("غیر حاضر"));
+const adil2 = j2.find(r => r.roll === "976");
+check("jayza2 Muhammad Adil 89 جید جدا", adil2.total === 89 && adil2.result === "جید جدا");
+
 console.log(fails === 0 ? "ALL TESTS PASSED" : fails + " TESTS FAILED");
 process.exit(fails === 0 ? 0 : 1);

@@ -13,7 +13,7 @@ import re
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 parts = []
-for fname in ("results_js.txt", "results_jayza_js.txt"):
+for fname in ("results_js.txt", "results_jayza_js.txt", "results_jayza2_js.txt"):
     path = os.path.join(BASE, fname)
     if os.path.exists(path):
         parts.append(open(path, encoding="utf-8").read().rstrip("\n"))
@@ -28,4 +28,4 @@ html = html[:m.start()] + m.group(1) + js + m.group(2) + html[m.end():]
 open(os.path.join(BASE, "index.html"), "w", encoding="utf-8").write(html)
 print("RESULTS replaced; records:", js.count("{roll:"),
       "(char mahi:", js.count('exam:"چار ماہی"'),
-      ", jayza:", js.count('exam:"جائزہ"'), ")")
+      ", jayza:", js.count('exam:"جائزہ"'), ", jayza2:", js.count('exam:"جائزہ نمبر 2"'), ")")
