@@ -1839,9 +1839,11 @@
         ".sheet-rule{border-top:2px solid #000;border-bottom:2px solid #000;height:4px;margin:10px 0 8px;}",
         ".sheet-meta{display:flex;justify-content:space-between;flex-wrap:wrap;font-size:15px;font-weight:700;line-height:2.1;margin-bottom:10px;}",
         ".sheet-table{width:100%;border-collapse:collapse;table-layout:fixed;}",
-        ".sheet-table th,.sheet-table td{border:2.5px solid #000;padding:4px 5px;text-align:center;font-size:14px;font-weight:700;line-height:2;white-space:nowrap;overflow:hidden;}",
+        ".sheet-table th,.sheet-table td{border:2.5px solid #000;padding:4px 5px;text-align:center;font-size:var(--sheet-fs,14px);font-weight:700;line-height:2;white-space:nowrap;}",
+        ".sheet-table th{white-space:normal;overflow-wrap:break-word;line-height:1.7;}",
+        ".sheet-table td.col-name,.sheet-table td.col-father,.sheet-table td.col-grade{white-space:normal;overflow-wrap:break-word;}",
         ".sheet-table td.col-kaif{white-space:normal;overflow-wrap:break-word;}",
-        ".sheet.bold .sheet-table th,.sheet.bold .sheet-table td{font-size:16px;-webkit-text-stroke:0.45px currentColor;}",
+        ".sheet.bold .sheet-table th,.sheet.bold .sheet-table td{font-size:var(--sheet-fs-bold,16px);-webkit-text-stroke:0.45px currentColor;}",
         ".sheet.bold .sheet-summary td{font-size:18px;-webkit-text-stroke:0.45px currentColor;}",
         ".sheet.bold .sheet-meta{font-size:17px;}",
         ".toolbar .bold-lab{display:flex;align-items:center;gap:6px;cursor:pointer;}",
@@ -1860,7 +1862,7 @@
         ".sheet.plain .wm{display:none;}",
         ".sheet.plain .sheet-logo{filter:grayscale(1);}",
         ".sheet.plain .sheet-table tr.fail td,.sheet.plain .sheet-table tr.failrow td,.sheet.plain .sheet-table tr.failrow td.failblue{background:#fff;}",
-        "@media print{ .toolbar{display:none !important;} body{background:#fff;} .sheet{width:100%;max-width:100%;padding:0;} .sheet-table th,.sheet-table td{font-size:14px;padding:3px 4px;} .sheet.bold .sheet-table th,.sheet.bold .sheet-table td{font-size:16px;} .sheet-sign{margin-top:34px;} .sheet-summary{margin-top:10px;} @page{margin:8mm;} }"
+        "@media print{ .toolbar{display:none !important;} body{background:#fff;} .sheet{width:100%;max-width:100%;padding:0;} .sheet-table th,.sheet-table td{font-size:var(--sheet-fs,14px);padding:3px 4px;} .sheet.bold .sheet-table th,.sheet.bold .sheet-table td{font-size:var(--sheet-fs-bold,16px);} .sheet-sign{margin-top:34px;} .sheet-summary{margin-top:10px;} @page{margin:8mm;} }"
       ].join("\n");
       function buildSheetHTML(rows, meta) {
         var st = getResultStyle();
@@ -1904,7 +1906,7 @@
           var pctCell = (r._held || r._absent) ? "---" : pct.toFixed(1) + "%";
           var gradeCell = r._held ? "موقوف" : (r._absent ? "غیر حاضر" : (gradeOf(pct) + (posLabel ? " — " + posLabel : "")));
           gradeTexts.push(gradeCell); kaifTexts.push(kaifiyat);
-          cells += "<td>" + totalCell + "</td><td>" + pctCell + "</td><td>" + gradeCell + "</td><td class=\"col-kaif\">" + escHtml(kaifiyat) + "</td>";
+          cells += "<td>" + totalCell + "</td><td>" + pctCell + "</td><td class=\"col-grade\">" + gradeCell + "</td><td class=\"col-kaif\">" + escHtml(kaifiyat) + "</td>";
           body += "<tr" + (failed ? ' class="fail"' : "") + (rowBg ? ' style="background:' + rowBg + '"' : "") + ">" + cells + "</tr>";
         });
         var failCount = attemptedCount - passCount;
@@ -1913,30 +1915,74 @@
         var headCells = "<th class=\"col-name\">نام</th><th class=\"col-father\">ولدیت</th>";
         subjects.forEach(function (sn) { headCells += "<th>" + escHtml(sn) + "</th>"; });
         headCells += "<th>مجموعہ</th><th>فیصد</th><th>تقدیر</th><th>کیفیت</th>";
-        // کالم چوڑائی مواد کے عین مطابق: اصل متن ناپ کر (canvas)، نام/ولدیت/کیفیت سب سے لمبے متن جتنے — فالتو جگہ نہیں۔
+        // کالم چوڑائی مواد کے مطابق، مگر متن کبھی کٹے نہیں: لمبا کتابی نام ضرورت پڑنے پر دو سطروں میں آ جائے گا۔
         var measureCtx = null;
         try { measureCtx = document.createElement("canvas").getContext("2d"); measureCtx.font = "700 16px Amiri, serif"; } catch (e) { measureCtx = null; }
         var textW = function (s) { s = String(s || ""); return measureCtx ? measureCtx.measureText(s).width : s.length * 8; };
-        var widest = function (vals) { var m = 0; vals.forEach(function (v) { m = Math.max(m, textW(v)); }); return m; };
-        var colPx = [Math.max(64, widest(sorted.map(function (r) { return r.name; }).concat(["نام"])) + 18),
-                     Math.max(64, widest(sorted.map(function (r) { return r.father || "---"; }).concat(["ولدیت"])) + 18)];
-        subjects.forEach(function (sn) { colPx.push(Math.max(56, textW(sn) + 18, textW("غیر حاضر") + 18)); });
-        var gradeW = Math.max(90, widest(gradeTexts) + 18);
-        var kaifW = Math.min(320, Math.max(62, widest(kaifTexts) + 20));
-        colPx.push(66, 80, gradeW, kaifW); // مجموعہ، فیصد، تقدیر، کیفیت
-        var target = 1062, sumPx = colPx.reduce(function (a, b) { return a + b; }, 0);
-        var tablePct = 100;
+        // اصل رینڈر (بولڈ + text-stroke + پیڈنگ + بارڈر) سے محفوظ پیمائش
+        var need = function (s) { return textW(s) * 1.08 + 24; };
+        var widestNeed = function (vals) { var m = 0; vals.forEach(function (v) { m = Math.max(m, need(v)); }); return m; };
+        var longestWordNeed = function (vals) {
+          var m = 0;
+          vals.forEach(function (v) { String(v || "").split(/[\s\u2014\u2013\/-]+/).forEach(function (w) { if (w) m = Math.max(m, need(w)); }); });
+          return m;
+        };
+        // دو سطروں میں مکمل متن آنے کی کم از کم چوڑائی (بہترین تقسیم پر)
+        var twoLineNeed = function (vals) {
+          var m = 0;
+          vals.forEach(function (v) {
+            var words = String(v || "").split(/\s+/).filter(function (w) { return w; });
+            if (words.length < 2) { m = Math.max(m, need(v)); return; }
+            var best = Infinity;
+            for (var k = 1; k < words.length; k++) {
+              best = Math.min(best, Math.max(need(words.slice(0, k).join(" ")), need(words.slice(k).join(" "))));
+            }
+            m = Math.max(m, best);
+          });
+          return m;
+        };
+        var nameTexts = sorted.map(function (r) { return r.name; }).concat(["نام"]);
+        var fatherTexts = sorted.map(function (r) { return r.father || "---"; }).concat(["ولدیت"]);
+        var colPx = [], colMin = [];
+        colPx.push(Math.max(68, widestNeed(nameTexts))); colMin.push(Math.max(58, twoLineNeed(nameTexts)));
+        colPx.push(Math.max(68, widestNeed(fatherTexts))); colMin.push(Math.max(58, twoLineNeed(fatherTexts)));
+        subjects.forEach(function (sn) {
+          colPx.push(Math.max(60, need(sn), need("غیر حاضر")));
+          colMin.push(Math.max(56, twoLineNeed([sn]), Math.min(need("غیر حاضر"), need(sn))));
+        });
+        colPx.push(Math.max(68, need("مجموعہ"), need("800"))); colMin.push(64);
+        colPx.push(Math.max(78, need("فیصد"), need("100.0%"))); colMin.push(74);
+        colPx.push(Math.max(98, widestNeed(gradeTexts))); colMin.push(Math.max(80, twoLineNeed(gradeTexts)));
+        var kaifWant = Math.min(330, Math.max(66, widestNeed(kaifTexts)));
+        colPx.push(kaifWant); colMin.push(Math.max(66, twoLineNeed(kaifTexts)));
+        var target = 1040, sumPx = colPx.reduce(function (a, b) { return a + b; }, 0);
+        var tablePct = 100, fontScale = 1;
         if (sumPx < target) {
           // مواد صفحے سے کم ہو تو ٹیبل مواد کی چوڑائی پر درمیان میں — کوئی کالم نہیں پھیلتا۔
           tablePct = Math.round(sumPx / target * 1000) / 10;
         } else if (sumPx > target) {
-          // بھیڑ ہو تو کیفیت نوٹ ایک سطر میں محفوظ، باقی کالم سکڑتے ہیں۔
-          var mins = [60, 74, Math.min(gradeW, 164), kaifW]; // مجموعہ، فیصد، تقدیر، کیفیت کی کم از کم چوڑائی
-          var tail = colPx.slice(-4).map(function (w, i) { return Math.max(mins[i], w * target / sumPx); });
-          var others = sumPx - colPx.slice(-4).reduce(function (a, b) { return a + b; }, 0);
-          var scale = (target - tail.reduce(function (a, b) { return a + b; }, 0)) / others;
-          colPx = colPx.map(function (w, i) { return i >= colPx.length - 4 ? tail[i - (colPx.length - 4)] : w * scale; });
-          sumPx = target;
+          // بھیڑ ہو تو پہلے کتابی نام دو سطروں میں (کالم تنگ، متن مکمل)، پھر کیفیت/تقدیر/نام سکڑتے ہیں؛ متن کٹتا نہیں۔
+          var nSub = subjects.length;
+          var stages = [
+            colPx.map(function (w, i) { return (i >= 2 && i < 2 + nSub) ? i : -1; }).filter(function (i) { return i >= 0; }),
+            [colPx.length - 1],
+            [0, 1],
+            [colPx.length - 2]
+          ];
+          for (var si = 0; si < stages.length && sumPx > target; si++) {
+            var idxs = stages[si];
+            var excess = sumPx - target;
+            var room = idxs.reduce(function (a, i) { return a + Math.max(0, colPx[i] - colMin[i]); }, 0);
+            if (room <= 0) continue;
+            var cut = Math.min(excess, room);
+            idxs.forEach(function (i) { colPx[i] -= cut * Math.max(0, colPx[i] - colMin[i]) / room; });
+            sumPx -= cut;
+          }
+          if (sumPx > target) {
+            // آخری صورت: فونٹ متناسب چھوٹا — پھر بھی کوئی متن نہیں کٹتا۔
+            fontScale = Math.max(0.78, target / sumPx);
+            sumPx = target;
+          }
         }
         var colgroup = "<colgroup>" + colPx.map(function (w) { return '<col style="width:' + (w / sumPx * 100).toFixed(2) + '%" />'; }).join("") + "</colgroup>";
         var tableStyle = tablePct < 100 ? ' style="width:' + tablePct + '%;margin-left:auto;margin-right:auto"' : "";
@@ -1946,7 +1992,7 @@
         var dc = (typeof DARJA_COLORS !== "undefined" && DARJA_COLORS[meta.darja]) || "#f5c542";
         var stHead = st.head || dc;
         var stHeadText = st.headText || "#000";
-        return '<div class="sheet' + (st.plain ? " plain" : "") + (getResultBold() ? " bold" : "") + '">'
+        return '<div class="sheet' + (st.plain ? " plain" : "") + (getResultBold() ? " bold" : "") + '"' + (fontScale < 1 ? ' style="--sheet-fs:' + (14 * fontScale).toFixed(1) + 'px;--sheet-fs-bold:' + (16 * fontScale).toFixed(1) + 'px"' : "") + '>'
           + '<div class="wm"><img src="https://makhzan-ul-uloom-bonistan.github.io/jamia-makhzan-ul-uloom-bonistan/assets/monogram.jpg" alt="" /></div><div class="sheet-body">'
           + '<div class="sheet-head"><img class="sheet-logo" src="https://makhzan-ul-uloom-bonistan.github.io/jamia-makhzan-ul-uloom-bonistan/assets/monogram.jpg" alt="جامعہ کا مونوگرام" />'
           + '<div class="sheet-title">جامعہ مخزن العلوم بونستان پنجگور</div><div class="sheet-sub">نقشہ مجموعی نمبرات (رزلٹ شیٹ)</div></div>'
