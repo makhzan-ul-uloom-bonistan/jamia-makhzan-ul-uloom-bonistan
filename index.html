@@ -506,6 +506,8 @@
       .style-pick label{font-size:18px;color:var(--muted);line-height:1.7;font-weight:700;}
       .style-pick select{flex:1;min-width:200px;font-family:inherit;font-size:19px;line-height:1.9;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:var(--r-sm);padding:6px 14px;}
       .style-pick .style-note{flex-basis:100%;font-size:15px;color:var(--muted);line-height:1.7;}
+      .style-pick .bold-pick{display:flex;align-items:center;gap:6px;cursor:pointer;}
+      .style-pick .bold-pick input{width:22px;height:22px;accent-color:#bd9416;cursor:pointer;}
       .qr-toolbar select{font-family:inherit;font-size:16px;font-weight:700;color:#0a2c60;background:#fff;border:1px solid #d9b64a;border-radius:10px;padding:4px 10px;max-width:46vw;}
       .qr-toolbar label{color:#fff;font-weight:700;align-self:center;font-size:17px;}
       .result{margin-top:4px;background:var(--gold-soft);border:1px solid rgba(189,148,22,.4);border-radius:var(--r-sm);padding:10px 14px;font-size:18px;line-height:1.95;text-align:center;display:none;}
@@ -762,6 +764,7 @@
             <div class="style-pick">
               <label for="result-style">نتیجے کا انداز:</label>
               <select id="result-style"></select>
+              <label class="bold-pick"><input type="checkbox" id="result-bold" /> بولڈ</label>
               <span class="style-note">آپ کا چنا ہوا انداز محفوظ رہے گا — انفرادی نتیجہ اور مجموعی نتائج دونوں اسی انداز میں کھلیں گے۔</span>
             </div>
             <form class="form" id="form-individual">
@@ -1447,6 +1450,40 @@
       function saveResultStyle(id) {
         try { localStorage.setItem("jamia-result-style", id); } catch (e) {}
       }
+      // بولڈ آپشن — مجموعی شیٹ کے الفاظ زیادہ بولڈ/بڑے؛ پسند محفوظ رہتی ہے، پہلے سے آن۔
+      function getResultBold() {
+        var v = null;
+        try { v = localStorage.getItem("jamia-result-bold"); } catch (e) {}
+        return v !== "0";
+      }
+      function saveResultBold(on) {
+        try { localStorage.setItem("jamia-result-bold", on ? "1" : "0"); } catch (e) {}
+      }
+      // کیفیت — صرف تین پوزیشنیں: اول، دوم، سوم۔ برابر فیصد والے ایک ہی پوزیشن پر؛ اس سے نیچے خالی۔
+      function kaifiyatLabel(pos) {
+        if (pos === 1) return "اول پوزیشن";
+        if (pos === 2) return "دوم پوزیشن";
+        if (pos === 3) return "سوم پوزیشن";
+        return "";
+      }
+      // انفرادی کارڈ کے لیے اسی درجہ/امتحان/سال میں فیصد کی بنیاد پر گھنی (dense) پوزیشن
+      function resultPosition(r) {
+        if (!r || r.result === "موقوف" || r.result === "غیر حاضر" || typeof r.total !== "number") return 0;
+        function pctOf(x) {
+          var att = (x.subjects || []).filter(function (sb) { return typeof sb.m === "number"; }).length;
+          return att ? (x.total / (att * 100) * 100) : null;
+        }
+        var mine = pctOf(r);
+        if (mine === null) return 0;
+        var higher = {};
+        RESULTS.forEach(function (x) {
+          if (x.darja !== r.darja || x.exam !== r.exam || x.year !== r.year) return;
+          if (x.result === "موقوف" || x.result === "غیر حاضر" || typeof x.total !== "number") return;
+          var p = pctOf(x);
+          if (p !== null && p > mine) higher[p] = true;
+        });
+        return Object.keys(higher).length + 1;
+      }
       function resultStyleOptions(selectedId) {
         return RESULT_STYLES.map(function (s) {
           return '<option value="' + s.id + '"' + (s.id === selectedId ? " selected" : "") + ">" + s.name + "</option>";
@@ -1751,7 +1788,7 @@
         ".toolbar button{font-family:inherit;font-size:18px;font-weight:700;line-height:2;color:#0a2c60;background:linear-gradient(160deg,#d9b64a,#bd9416);border:1px solid #d9b64a;border-radius:12px;padding:4px 28px;cursor:pointer;}",
         ".toolbar select{font-family:inherit;font-size:16px;font-weight:700;color:#0a2c60;background:#fff;border:1px solid #d9b64a;border-radius:10px;padding:4px 10px;max-width:46vw;}",
         ".toolbar label{color:#fff;font-weight:700;align-self:center;font-size:17px;}",
-        ".sheet{position:relative;width:210mm;max-width:100%;margin:0 auto;padding:10mm 10mm 12mm;box-sizing:border-box;background:#fff;}",
+        ".sheet{position:relative;width:297mm;max-width:100%;margin:0 auto;padding:10mm 10mm 12mm;box-sizing:border-box;background:#fff;}",
         ".sheet .wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:.07;pointer-events:none;}",
         ".sheet .wm img{width:430px;height:430px;object-fit:contain;print-color-adjust:exact;-webkit-print-color-adjust:exact;}",
         ".sheet-body{position:relative;z-index:1;}",
@@ -1762,7 +1799,13 @@
         ".sheet-rule{border-top:2px solid #000;border-bottom:2px solid #000;height:4px;margin:10px 0 8px;}",
         ".sheet-meta{display:flex;justify-content:space-between;flex-wrap:wrap;font-size:15px;font-weight:700;line-height:2.1;margin-bottom:10px;}",
         ".sheet-table{width:100%;border-collapse:collapse;}",
-        ".sheet-table th,.sheet-table td{border:2.5px solid #000;padding:4px 4px;text-align:center;font-size:14px;font-weight:700;line-height:2;white-space:nowrap;}",
+        ".sheet-table th,.sheet-table td{border:2.5px solid #000;padding:4px 5px;text-align:center;font-size:14px;font-weight:700;line-height:2;white-space:nowrap;width:1%;}",
+        ".sheet-table th.col-name,.sheet-table td.col-name,.sheet-table th.col-father,.sheet-table td.col-father{width:auto;}",
+        ".sheet.bold .sheet-table th,.sheet.bold .sheet-table td{font-size:16px;-webkit-text-stroke:0.45px currentColor;}",
+        ".sheet.bold .sheet-summary td{font-size:18px;-webkit-text-stroke:0.45px currentColor;}",
+        ".sheet.bold .sheet-meta{font-size:17px;}",
+        ".toolbar .bold-lab{display:flex;align-items:center;gap:6px;cursor:pointer;}",
+        ".toolbar .bold-lab input{width:20px;height:20px;accent-color:#d9b64a;cursor:pointer;}",
         ".sheet-table th{font-weight:700;}",
         ".sheet-table tr.fail td{background:#fde8e8;}",
         ".sheet-table td.u{text-decoration:underline;}",
@@ -1777,7 +1820,7 @@
         ".sheet.plain .wm{display:none;}",
         ".sheet.plain .sheet-logo{filter:grayscale(1);}",
         ".sheet.plain .sheet-table tr.fail td,.sheet.plain .sheet-table tr.failrow td,.sheet.plain .sheet-table tr.failrow td.failblue{background:#fff;}",
-        "@media print{ .toolbar{display:none !important;} body{background:#fff;} .sheet{width:100%;max-width:100%;padding:0;} .sheet-table th,.sheet-table td{font-size:13px;padding:3px 3px;} @page{margin:8mm;} }"
+        "@media print{ .toolbar{display:none !important;} body{background:#fff;} .sheet{width:100%;max-width:100%;padding:0;} .sheet-table th,.sheet-table td{font-size:14px;padding:3px 4px;} .sheet.bold .sheet-table th,.sheet.bold .sheet-table td{font-size:16px;} @page{margin:8mm;} }"
       ].join("\n");
       function buildSheetHTML(rows, meta) {
         var st = getResultStyle();
@@ -1796,17 +1839,17 @@
         sorted.forEach(function (r, idx) {
           var rowBg = "";
           if (st.tint) { rowBg = st.tint; } else if (st.alt && idx % 2 === 1) { rowBg = st.alt; }
-          var posCell = "---";
+          var kaifiyat = "";
           if (r._held) { heldCount++; } else if (r._absent) { absentCount++; } else {
             attemptedCount++;
             if (r._pct !== prevPct) { pos++; prevPct = r._pct; }
-            posCell = pos;
+            kaifiyat = kaifiyatLabel(pos);
           }
           var pct = r._pct;
           var failed = !r._held && !r._absent && pct < PASS_MARK;
           if (!r._held && !r._absent) { if (!failed) passCount++; pctSum += pct; }
           var hasBookFail = false;
-          var cells = "<td>" + posCell + "</td><td>" + escHtml(r.name) + "</td><td>" + escHtml(r.father || "---") + "</td>";
+          var cells = "<td class=\"col-name\">" + escHtml(r.name) + "</td><td class=\"col-father\">" + escHtml(r.father || "---") + "</td>";
           subjects.forEach(function (sn) {
             var m = "---";
             (r.subjects || []).forEach(function (sb) { if (sb.n === sn) m = sb.m; });
@@ -1820,22 +1863,22 @@
           var totalCell = r._held ? "موقوف" : (r._absent ? "—" : r.total);
           var pctCell = (r._held || r._absent) ? "---" : pct.toFixed(1) + "%";
           var gradeCell = r._held ? "موقوف" : (r._absent ? "غیر حاضر" : gradeOf(pct));
-          cells += "<td>" + totalCell + "</td><td>" + pctCell + "</td><td>" + gradeCell + "</td>";
+          cells += "<td>" + totalCell + "</td><td>" + pctCell + "</td><td>" + gradeCell + "</td><td>" + kaifiyat + "</td>";
           body += "<tr" + (failed ? ' class="fail"' : "") + (rowBg ? ' style="background:' + rowBg + '"' : "") + ">" + cells + "</tr>";
         });
         var failCount = attemptedCount - passCount;
         var avg = attemptedCount ? (pctSum / attemptedCount) : 0;
-        var failRow = '<tr class="failrow"><td colspan="' + (3 + subjects.length) + '">کتاب میں فیل:</td><td>' + bookFailCount + '</td><td colspan="2" class="failblue">---</td></tr>';
-        var headCells = "<th>پوزیشن</th><th>نام</th><th>ولدیت</th>";
+        var failRow = '<tr class="failrow"><td colspan="' + (2 + subjects.length) + '">کتاب میں فیل:</td><td>' + bookFailCount + '</td><td colspan="3" class="failblue">---</td></tr>';
+        var headCells = "<th class=\"col-name\">نام</th><th class=\"col-father\">ولدیت</th>";
         subjects.forEach(function (sn) { headCells += "<th>" + escHtml(sn) + "</th>"; });
-        headCells += "<th>مجموعہ</th><th>فیصد</th><th>تقدیر</th>";
+        headCells += "<th>مجموعہ</th><th>فیصد</th><th>تقدیر</th><th>کیفیت</th>";
         var now = new Date();
         var dateStr = now.getDate() + "/" + (now.getMonth() + 1) + "/" + now.getFullYear();
         var schoolYear = meta.year === "1449ھ" ? "2027-2028" : "2026-2027";
         var dc = (typeof DARJA_COLORS !== "undefined" && DARJA_COLORS[meta.darja]) || "#f5c542";
         var stHead = st.head || dc;
         var stHeadText = st.headText || "#000";
-        return '<div class="sheet' + (st.plain ? " plain" : "") + '">'
+        return '<div class="sheet' + (st.plain ? " plain" : "") + (getResultBold() ? " bold" : "") + '">'
           + '<div class="wm"><img src="https://makhzan-ul-uloom-bonistan.github.io/jamia-makhzan-ul-uloom-bonistan/assets/monogram.jpg" alt="" /></div><div class="sheet-body">'
           + '<div class="sheet-head"><img class="sheet-logo" src="https://makhzan-ul-uloom-bonistan.github.io/jamia-makhzan-ul-uloom-bonistan/assets/monogram.jpg" alt="جامعہ کا مونوگرام" />'
           + '<div class="sheet-title">جامعہ مخزن العلوم</div><div class="sheet-sub">نقشہ مجموعی نمبرات (رزلٹ شیٹ)</div></div>'
@@ -1900,6 +1943,8 @@
         });
         var schoolYear = r.year === "1449ھ" ? "2027-2028" : "2026-2027";
         var examLabel = r.exam.indexOf("جائزہ") === 0 ? r.exam : r.exam + " امتحان";
+        var kaifiyat = kaifiyatLabel(resultPosition(r));
+        var kaifiyatRow = kaifiyat ? '<div class="row"><span><span class="lab">کیفیت: </span><span class="val">' + kaifiyat + '</span></span></div>' : "";
         var note = (r.note && !held && !absent) ? '<div class="rnote">نوٹ: ' + escHtml(r.note) + '</div>' : "";
         var heldNote = (held && r.note) ? '<div class="rnote">نوٹ: نتیجہ موقوف — ' + escHtml(r.note) + '</div>' : "";
         var qrImg = r.qr ? '<div class="rqr" data-qr="' + escHtml(r.qr) + '"></div>' : "";
@@ -1914,6 +1959,7 @@
           + '<div class="row"><span><span class="lab">طالب علم کا نام: </span><span class="val">' + escHtml(r.name || "---") + '</span></span><span><span class="lab">والد کا نام: </span><span class="val">' + escHtml(r.father || "---") + '</span></span></div>'
           + '<div class="row"><span><span class="lab">رول نمبر: </span><span class="val">' + escHtml(r.roll || "---") + '</span></span><span><span class="lab">کلاس: </span><span class="val">' + escHtml(r.darja) + '</span></span></div>'
           + '<div class="row"><span><span class="lab">امتحان: </span><span class="val">' + escHtml(examLabel) + '</span></span><span><span class="lab">تعلیمی سال: </span><span class="val">' + schoolYear + '</span></span></div>'
+          + kaifiyatRow
           + '</div>'
           + '<table class="rmarks"><tr><th>نمبر شمار</th><th>مضمون</th><th>کل نمبر</th><th>حاصل کردہ</th></tr>' + rows + '</table>'
           + '<table class="rsum"><tr><th>کل نمبر</th><th>حاصل کردہ</th><th>فیصد</th><th>گریڈ</th></tr>'
@@ -2057,13 +2103,13 @@
         var dc = (typeof DARJA_COLORS !== "undefined" && DARJA_COLORS[meta.darja]) || "#f5c542";
         var doc = "<!DOCTYPE html><html lang=\"ur\" dir=\"rtl\"><head><meta charset=\"utf-8\"><title>" + escHtml(title) + "</title>"
           + '<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">'
-          + "<style>" + SHEET_CSS + "</style></head><body>"
-          + '<div class="toolbar"><label>انداز:</label><select id="style-pick" onchange="applySheetStyle(this.value)">' + resultStyleOptions(getResultStyle().id) + '</select><button type="button" onclick="window.print()">🖨️ پرنٹ</button><button type="button" id="dl-btn" onclick="downloadPDF()">⬇️ ڈاؤن لوڈ</button></div>'
+          + "<style>" + SHEET_CSS + "\n@page{size:A4 landscape;margin:8mm;}</style></head><body>"
+          + '<div class="toolbar"><label>انداز:</label><select id="style-pick" onchange="applySheetStyle(this.value)">' + resultStyleOptions(getResultStyle().id) + '</select><label class="bold-lab"><input type="checkbox" id="bold-pick"' + (getResultBold() ? " checked" : "") + ' onchange="applySheetBold(this.checked)" /> بولڈ</label><button type="button" onclick="window.print()">🖨️ پرنٹ</button><button type="button" id="dl-btn" onclick="downloadPDF()">⬇️ ڈاؤن لوڈ</button></div>'
           + buildSheetHTML(rows, meta)
           + '<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"><\/script>'
           + '<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"><\/script>'
-          + "<script>function downloadPDF(){var b=document.getElementById('dl-btn');if(b)b.textContent='تیار ہو رہا ہے…';if(typeof html2canvas==='undefined'||typeof jspdf==='undefined'){window.print();return;}html2canvas(document.querySelector('.sheet'),{scale:2,useCORS:true,backgroundColor:'#ffffff'}).then(function(cv){var pdf=new jspdf.jsPDF('p','mm','a4');var w=210,h=cv.height*210/cv.width;if(h>297)h=297;pdf.addImage(cv.toDataURL('image/png'),'PNG',0,0,w,h);pdf.save(document.title+'.pdf');if(b)b.textContent='⬇️ ڈاؤن لوڈ';}).catch(function(){window.print();});}<\/script>"
-          + "<script>var RESULT_STYLES=" + JSON.stringify(RESULT_STYLES) + ";var DARJA_COLOR='" + dc + "';function applySheetStyle(id){try{localStorage.setItem('jamia-result-style',id);}catch(e){}var st=null;for(var i=0;i<RESULT_STYLES.length;i++){if(RESULT_STYLES[i].id===id){st=RESULT_STYLES[i];break;}}if(!st)st=RESULT_STYLES[0];var head=st.head||DARJA_COLOR,ht=st.headText||'#000';var hr=document.querySelector('.sheet-table tr');if(hr){hr.style.background=head;hr.style.color=ht;}var sm=document.querySelector('.sheet-summary');if(sm){sm.style.background=head;sm.style.color=ht;}var sh=document.querySelector('.sheet');if(sh)sh.classList.toggle('plain',!!st.plain);var rows=document.querySelectorAll('.sheet-table tr');for(var j=1;j<rows.length-1;j++){var tr=rows[j];var bg='';if(st.tint)bg=st.tint;else if(st.alt&&((j-1)%2===1))bg=st.alt;tr.style.background=bg;}}<\/script>"
+          + "<script>function downloadPDF(){var b=document.getElementById('dl-btn');if(b)b.textContent='تیار ہو رہا ہے…';if(typeof html2canvas==='undefined'||typeof jspdf==='undefined'){window.print();return;}html2canvas(document.querySelector('.sheet'),{scale:2,useCORS:true,backgroundColor:'#ffffff'}).then(function(cv){var pdf=new jspdf.jsPDF('l','mm','a4');var w=297,h=cv.height*297/cv.width;if(h>210)h=210;pdf.addImage(cv.toDataURL('image/png'),'PNG',0,0,w,h);pdf.save(document.title+'.pdf');if(b)b.textContent='⬇️ ڈاؤن لوڈ';}).catch(function(){window.print();});}<\/script>"
+          + "<script>var RESULT_STYLES=" + JSON.stringify(RESULT_STYLES) + ";var DARJA_COLOR='" + dc + "';function applySheetStyle(id){try{localStorage.setItem('jamia-result-style',id);}catch(e){}var st=null;for(var i=0;i<RESULT_STYLES.length;i++){if(RESULT_STYLES[i].id===id){st=RESULT_STYLES[i];break;}}if(!st)st=RESULT_STYLES[0];var head=st.head||DARJA_COLOR,ht=st.headText||'#000';var hr=document.querySelector('.sheet-table tr');if(hr){hr.style.background=head;hr.style.color=ht;}var sm=document.querySelector('.sheet-summary');if(sm){sm.style.background=head;sm.style.color=ht;}var sh=document.querySelector('.sheet');if(sh)sh.classList.toggle('plain',!!st.plain);var rows=document.querySelectorAll('.sheet-table tr');for(var j=1;j<rows.length-1;j++){var tr=rows[j];var bg='';if(st.tint)bg=st.tint;else if(st.alt&&((j-1)%2===1))bg=st.alt;tr.style.background=bg;}}function applySheetBold(on){try{localStorage.setItem('jamia-result-bold',on?'1':'0');}catch(e){}var sh=document.querySelector('.sheet');if(sh)sh.classList.toggle('bold',!!on);}<\/script>"
           + "</body></html>";
         var win = window.open("", "_blank");
         if (!win) return false;
@@ -2252,6 +2298,11 @@
         if (!sel) return;
         sel.innerHTML = resultStyleOptions(getResultStyle().id);
         sel.addEventListener("change", function () { onResultStyleChange(sel.value); });
+        var bold = document.getElementById("result-bold");
+        if (bold) {
+          bold.checked = getResultBold();
+          bold.addEventListener("change", function () { saveResultBold(bold.checked); });
+        }
       })();
       // پسندیدگی (دل) — Apps Script بیک اینڈ (شمار ٹیب)؛ دل ایک براؤزر میں صرف ایک بار (localStorage)۔
       (function () {
