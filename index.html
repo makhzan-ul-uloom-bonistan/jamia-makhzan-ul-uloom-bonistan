@@ -1466,20 +1466,59 @@
         if (pos === 3) return "سوم پوزیشن";
         return "";
       }
-      // انفرادی کارڈ کے لیے اسی درجہ/امتحان/سال میں فیصد کی بنیاد پر گھنی (dense) پوزیشن
-      function resultPosition(r) {
-        if (!r || r.result === "موقوف" || r.result === "غیر حاضر" || typeof r.total !== "number") return 0;
-        function pctOf(x) {
-          var att = (x.subjects || []).filter(function (sb) { return typeof sb.m === "number"; }).length;
-          return att ? (x.total / (att * 100) * 100) : null;
+      // ==== رعایتی نمبر اصول (طیب کا مستقل حکم 2026-12-11 — پچھلے اور آئندہ تمام نتائج پر لاگو) ====
+      // 1) کتاب کے نمبر 37، 38 یا 39 ہوں تو رعایتی نمبر دے کر 40 کر دیے جائیں (زیادہ سے زیادہ 3)؛ 37 سے کم فیل رہے گا۔
+      // 2) مجموعہ اگلی تقدیر کی حد (90/80/60/40 فیصد) سے ٹھیک 1 نمبر کم ہو تو 1 رعایتی نمبر دے کر اگلی تقدیر میں شامل کیا جائے۔
+      // ترتیب: پہلے کتابی رعایتی، پھر مجموعہ/فیصد دوبارہ، پھر تقدیری رعایتی۔ پوزیشن حتمی فیصد پر۔
+      // اصل نمبر (JSON) نہیں بدلے جاتے — سب حساب یہیں ہوتا ہے تاکہ آئندہ ڈیٹا پر بھی خود لاگو ہو۔
+      function graceView(r) {
+        var held = !!(r && r.result === "موقوف");
+        var absent = !!(r && r.result === "غیر حاضر");
+        var notes = [];
+        var subjects = (r && r.subjects ? r.subjects : []).map(function (sb) {
+          var dm = sb.m, grace = 0;
+          if (!held && !absent && typeof sb.m === "number" && sb.m >= 37 && sb.m < PASS_MARK) {
+            grace = PASS_MARK - sb.m;
+            dm = PASS_MARK;
+            notes.push(sb.n + " میں " + grace + " نمبر رعایتی");
+          }
+          return { n: sb.n, m: sb.m, dm: dm, grace: grace };
+        });
+        var att = subjects.filter(function (sb) { return typeof sb.m === "number"; });
+        var mx = att.length * 100;
+        var rawTotal = att.reduce(function (a, sb) { return a + sb.m; }, 0);
+        var total = att.reduce(function (a, sb) { return a + sb.dm; }, 0);
+        var gradeGrace = 0;
+        if (!held && !absent && mx) {
+          var thresholds = [40, 60, 80, 90];
+          for (var i = 0; i < thresholds.length; i++) {
+            var needed = thresholds[i] / 100 * mx;
+            if (needed - total === 1) {
+              gradeGrace = 1;
+              total += 1;
+              notes.push("1 نمبر رعایتی — " + gradeOf(thresholds[i]));
+              break;
+            }
+          }
         }
-        var mine = pctOf(r);
+        if (r && r.note && !held && !absent) notes.push(r.note);
+        var pct = (!held && !absent && mx) ? (total / mx * 100) : null;
+        return {
+          held: held, absent: absent, subjects: subjects, attCount: att.length, mx: mx,
+          rawTotal: rawTotal, total: total, gradeGrace: gradeGrace, pct: pct,
+          grade: pct === null ? null : gradeOf(pct), notes: notes,
+          hasBookFail: att.some(function (sb) { return sb.dm < PASS_MARK; })
+        };
+      }
+      // انفرادی کارڈ کے لیے اسی درجہ/امتحان/سال میں حتمی فیصد (رعایتی کے بعد) کی بنیاد پر گھنی (dense) پوزیشن
+      function resultPosition(r) {
+        if (!r) return 0;
+        var mine = graceView(r).pct;
         if (mine === null) return 0;
         var higher = {};
         RESULTS.forEach(function (x) {
           if (x.darja !== r.darja || x.exam !== r.exam || x.year !== r.year) return;
-          if (x.result === "موقوف" || x.result === "غیر حاضر" || typeof x.total !== "number") return;
-          var p = pctOf(x);
+          var p = graceView(x).pct;
           if (p !== null && p > mine) higher[p] = true;
         });
         return Object.keys(higher).length + 1;
@@ -1767,7 +1806,8 @@
       function escHtml(x) { return String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
       // ==== جامعہ کا گریڈ سسٹم (محفوظ اصول — نتائج بناتے وقت یہی رولز لگیں گے) ====
       // تقدیر مجموعہ نمبرات کے فیصد پر: 100–90 ممتاز، 89–80 جید جدا، 79–60 جید، 59–40 مقبول، 39–0 راسب
-      // ہر کتاب ٹوٹل 100 نمبر، پاس 40 نمبر؛ ایک کتاب میں 39 ہو تو صرف اس کتاب میں فیل، مجموعہ راسب شمار نہیں ہوگا۔
+      // ہر کتاب ٹوٹل 100 نمبر، پاس 40 نمبر؛ 37–39 پر رعایتی نمبر دے کر 40 (کیفیت میں نوٹ)، 37 سے کم صرف اس کتاب میں فیل، مجموعہ راسب شمار نہیں ہوگا۔
+      // مجموعہ اگلی تقدیر سے ٹھیک 1 نمبر کم ہو تو 1 رعایتی نمبر (کیفیت میں نوٹ) — تفصیل graceView میں۔ پوزیشن تقدیر کے خانے میں، کیفیت میں رعایتی نوٹ۔
       // فیصد صرف دیے گئے مضامین پر (اصل شیٹوں کے مطابق)؛ غیر حاضر کتاب "غیر حاضر" لکھی جاتی ہے اور کل میں شامل نہیں۔ مکمل غیر حاضر کا نتیجہ "غیر حاضر" (مجموعہ/فیصد نہیں)۔
       // نتیجہ موقوف: نمبر نہیں ہوتے — نہ کامیاب نہ ناکام، پوزیشن نہیں، مجموعی فیصد کے اوسط میں شامل نہیں، وجہ note میں لکھی جاتی ہے۔
       var PASS_MARK = 40;
@@ -1801,6 +1841,7 @@
         ".sheet-table{width:100%;border-collapse:collapse;}",
         ".sheet-table th,.sheet-table td{border:2.5px solid #000;padding:4px 5px;text-align:center;font-size:14px;font-weight:700;line-height:2;white-space:nowrap;width:1%;}",
         ".sheet-table th.col-name,.sheet-table td.col-name,.sheet-table th.col-father,.sheet-table td.col-father{width:auto;}",
+        ".sheet-table td.col-kaif{white-space:normal;min-width:90px;max-width:190px;}",
         ".sheet.bold .sheet-table th,.sheet.bold .sheet-table td{font-size:16px;-webkit-text-stroke:0.45px currentColor;}",
         ".sheet.bold .sheet-summary td{font-size:18px;-webkit-text-stroke:0.45px currentColor;}",
         ".sheet.bold .sheet-meta{font-size:17px;}",
@@ -1825,12 +1866,11 @@
       function buildSheetHTML(rows, meta) {
         var st = getResultStyle();
         var sorted = rows.slice().map(function (r) {
-          var att = (r.subjects || []).filter(function (sb) { return typeof sb.m === "number"; }).length;
-          var mx = att * 100;
           var c = Object.assign({}, r);
-          c._held = (r.result === "موقوف");
-          c._absent = (r.result === "غیر حاضر");
-          c._pct = (!c._held && !c._absent && typeof r.total === "number" && mx) ? (r.total / mx * 100) : null;
+          c._g = graceView(r);
+          c._held = c._g.held;
+          c._absent = c._g.absent;
+          c._pct = c._g.pct;
           return c;
         }).sort(function (a, b) { var ah = a._held || a._absent, bh = b._held || b._absent; if (ah !== bh) return ah ? 1 : -1; return (b._pct || 0) - (a._pct || 0); });
         var subjects = sheetSubjects(sorted);
@@ -1839,12 +1879,13 @@
         sorted.forEach(function (r, idx) {
           var rowBg = "";
           if (st.tint) { rowBg = st.tint; } else if (st.alt && idx % 2 === 1) { rowBg = st.alt; }
-          var kaifiyat = "";
+          var posLabel = "";
           if (r._held) { heldCount++; } else if (r._absent) { absentCount++; } else {
             attemptedCount++;
             if (r._pct !== prevPct) { pos++; prevPct = r._pct; }
-            kaifiyat = kaifiyatLabel(pos);
+            posLabel = kaifiyatLabel(pos);
           }
+          var kaifiyat = r._g.notes.join("، ");
           var pct = r._pct;
           var failed = !r._held && !r._absent && pct < PASS_MARK;
           if (!r._held && !r._absent) { if (!failed) passCount++; pctSum += pct; }
@@ -1852,7 +1893,7 @@
           var cells = "<td class=\"col-name\">" + escHtml(r.name) + "</td><td class=\"col-father\">" + escHtml(r.father || "---") + "</td>";
           subjects.forEach(function (sn) {
             var m = "---";
-            (r.subjects || []).forEach(function (sb) { if (sb.n === sn) m = sb.m; });
+            (r._g.subjects || []).forEach(function (sb) { if (sb.n === sn) m = sb.dm; });
             var cellTxt = (m === null) ? "غیر حاضر" : m;
             var bookFailed = (typeof m === "number" && m < PASS_MARK);
             if (bookFailed) hasBookFail = true;
@@ -1860,10 +1901,10 @@
             cells += "<td" + under + ">" + cellTxt + "</td>";
           });
           if (hasBookFail) bookFailCount++;
-          var totalCell = r._held ? "موقوف" : (r._absent ? "—" : r.total);
+          var totalCell = r._held ? "موقوف" : (r._absent ? "—" : r._g.total);
           var pctCell = (r._held || r._absent) ? "---" : pct.toFixed(1) + "%";
-          var gradeCell = r._held ? "موقوف" : (r._absent ? "غیر حاضر" : gradeOf(pct));
-          cells += "<td>" + totalCell + "</td><td>" + pctCell + "</td><td>" + gradeCell + "</td><td>" + kaifiyat + "</td>";
+          var gradeCell = r._held ? "موقوف" : (r._absent ? "غیر حاضر" : (gradeOf(pct) + (posLabel ? " — " + posLabel : "")));
+          cells += "<td>" + totalCell + "</td><td>" + pctCell + "</td><td>" + gradeCell + "</td><td class=\"col-kaif\">" + escHtml(kaifiyat) + "</td>";
           body += "<tr" + (failed ? ' class="fail"' : "") + (rowBg ? ' style="background:' + rowBg + '"' : "") + ">" + cells + "</tr>";
         });
         var failCount = attemptedCount - passCount;
@@ -1926,26 +1967,28 @@
         });
       }
       function individualCardHTML(r) {
-        var held = (r.result === "موقوف");
-        var absent = (r.result === "غیر حاضر");
-        var subjects = r.subjects || [];
-        var att = subjects.filter(function (sb) { return typeof sb.m === "number"; });
-        var mx = att.length * 100;
-        var pct = (!held && !absent && typeof r.total === "number" && mx) ? (r.total / mx * 100) : null;
+        var g = graceView(r);
+        var held = g.held;
+        var absent = g.absent;
+        var subjects = g.subjects;
+        var mx = g.mx;
+        var pct = g.pct;
         var status = held ? "موقوف" : (absent ? "غیر حاضر" : (pct >= PASS_MARK ? "کامیاب" : "ناکام"));
         var statusCls = (status === "کامیاب") ? "rstatus" : "rstatus bad";
         var rows = "";
         subjects.forEach(function (sb, i) {
-          var m = sb.m;
+          var m = sb.dm;
           var bookFailed = (typeof m === "number" && m < PASS_MARK);
           var cell = (m === null || typeof m === "undefined") ? "غیر حاضر" : m;
           rows += "<tr><td>" + (i + 1) + "</td><td>" + escHtml(sb.n) + "</td><td>100</td><td" + (bookFailed ? ' class="u"' : "") + ">" + cell + "</td></tr>";
         });
         var schoolYear = r.year === "1449ھ" ? "2027-2028" : "2026-2027";
         var examLabel = r.exam.indexOf("جائزہ") === 0 ? r.exam : r.exam + " امتحان";
-        var kaifiyat = kaifiyatLabel(resultPosition(r));
-        var kaifiyatRow = kaifiyat ? '<div class="row"><span><span class="lab">کیفیت: </span><span class="val">' + kaifiyat + '</span></span></div>' : "";
-        var note = (r.note && !held && !absent) ? '<div class="rnote">نوٹ: ' + escHtml(r.note) + '</div>' : "";
+        var posLabel = kaifiyatLabel(resultPosition(r));
+        var gradeText = held ? "موقوف" : (absent ? "غیر حاضر" : (gradeOf(pct) + (posLabel ? " — " + posLabel : "")));
+        var kaifiyat = g.notes.join("، ");
+        var kaifiyatRow = kaifiyat ? '<div class="row"><span><span class="lab">کیفیت: </span><span class="val">' + escHtml(kaifiyat) + '</span></span></div>' : "";
+        var note = "";
         var heldNote = (held && r.note) ? '<div class="rnote">نوٹ: نتیجہ موقوف — ' + escHtml(r.note) + '</div>' : "";
         var qrImg = r.qr ? '<div class="rqr" data-qr="' + escHtml(r.qr) + '"></div>' : "";
         var _st = getResultStyle();
@@ -1963,7 +2006,7 @@
           + '</div>'
           + '<table class="rmarks"><tr><th>نمبر شمار</th><th>مضمون</th><th>کل نمبر</th><th>حاصل کردہ</th></tr>' + rows + '</table>'
           + '<table class="rsum"><tr><th>کل نمبر</th><th>حاصل کردہ</th><th>فیصد</th><th>گریڈ</th></tr>'
-          + '<tr><td>' + (absent || held ? "—" : mx) + '</td><td>' + (absent || held ? "—" : r.total) + '</td><td>' + (pct === null ? "—" : pct.toFixed(1) + "%") + '</td><td>' + (held ? "موقوف" : (absent ? "غیر حاضر" : gradeOf(pct))) + '</td></tr></table>'
+          + '<tr><td>' + (absent || held ? "—" : mx) + '</td><td>' + (absent || held ? "—" : g.total) + '</td><td>' + (pct === null ? "—" : pct.toFixed(1) + "%") + '</td><td>' + gradeText + '</td></tr></table>'
           + note + heldNote
           + '<div class="rfoot"><div class="rvcode">تصدیقی نمبر: ' + escHtml(r.vcode || "") + '</div>' + qrImg + '</div>'
           + '<div class="rsign"><div>ناظم امتحانات</div><div>مہتمم صاحب</div></div>'
