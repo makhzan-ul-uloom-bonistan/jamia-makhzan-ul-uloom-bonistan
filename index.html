@@ -1460,7 +1460,10 @@
         try { localStorage.setItem("jamia-result-bold", on ? "1" : "0"); } catch (e) {}
       }
       // کیفیت — صرف تین پوزیشنیں: اول، دوم، سوم۔ برابر فیصد والے ایک ہی پوزیشن پر؛ اس سے نیچے خالی۔
-      function kaifiyatLabel(pos) {
+      // طیب کا حکم (2026-12-11 شام): پوزیشن صرف ممتاز اور جید جدا والوں کی ہے؛ جید/مقبول/راسب کو پوزیشن نہیں ملے گی،
+      // چاہے درجے میں ممتاز/جید جدا کوئی نہ ہو — تب کسی کو بھی اول/دوم/سوم نہیں لکھا جائے گا۔
+      function kaifiyatLabel(pos, grade) {
+        if (grade !== "ممتاز" && grade !== "جید جدا") return "";
         if (pos === 1) return "اول پوزیشن";
         if (pos === 2) return "دوم پوزیشن";
         if (pos === 3) return "سوم پوزیشن";
@@ -1807,7 +1810,7 @@
       // ==== جامعہ کا گریڈ سسٹم (محفوظ اصول — نتائج بناتے وقت یہی رولز لگیں گے) ====
       // تقدیر مجموعہ نمبرات کے فیصد پر: 100–90 ممتاز، 89–80 جید جدا، 79–60 جید، 59–40 مقبول، 39–0 راسب
       // ہر کتاب ٹوٹل 100 نمبر، پاس 40 نمبر؛ 37–39 پر رعایتی نمبر دے کر 40 (کیفیت میں نوٹ)، 37 سے کم صرف اس کتاب میں فیل، مجموعہ راسب شمار نہیں ہوگا۔
-      // مجموعہ اگلی تقدیر سے ٹھیک 1 نمبر کم ہو تو 1 رعایتی نمبر (کیفیت میں نوٹ) — تفصیل graceView میں۔ پوزیشن تقدیر کے خانے میں، کیفیت میں رعایتی نوٹ۔
+      // مجموعہ اگلی تقدیر سے ٹھیک 1 نمبر کم ہو تو 1 رعایتی نمبر (کیفیت میں نوٹ) — تفصیل graceView میں۔ پوزیشن تقدیر کے خانے میں صرف ممتاز/جید جدا کو، کیفیت میں رعایتی نوٹ۔
       // فیصد صرف دیے گئے مضامین پر (اصل شیٹوں کے مطابق)؛ غیر حاضر کتاب "غیر حاضر" لکھی جاتی ہے اور کل میں شامل نہیں۔ مکمل غیر حاضر کا نتیجہ "غیر حاضر" (مجموعہ/فیصد نہیں)۔
       // نتیجہ موقوف: نمبر نہیں ہوتے — نہ کامیاب نہ ناکام، پوزیشن نہیں، مجموعی فیصد کے اوسط میں شامل نہیں، وجہ note میں لکھی جاتی ہے۔
       var PASS_MARK = 40;
@@ -1884,7 +1887,7 @@
           if (r._held) { heldCount++; } else if (r._absent) { absentCount++; } else {
             attemptedCount++;
             if (r._pct !== prevPct) { pos++; prevPct = r._pct; }
-            posLabel = kaifiyatLabel(pos);
+            posLabel = kaifiyatLabel(pos, r._g.grade);
           }
           var kaifiyat = r._g.notes.join("، ");
           var pct = r._pct;
@@ -2057,7 +2060,7 @@
         });
         var schoolYear = r.year === "1449ھ" ? "2027-2028" : "2026-2027";
         var examLabel = r.exam.indexOf("جائزہ") === 0 ? r.exam : r.exam + " امتحان";
-        var posLabel = kaifiyatLabel(resultPosition(r));
+        var posLabel = (held || absent) ? "" : kaifiyatLabel(resultPosition(r), g.grade);
         var gradeText = held ? "موقوف" : (absent ? "غیر حاضر" : (gradeOf(pct) + (posLabel ? " — " + posLabel : "")));
         var kaifiyat = g.notes.join("، ");
         var kaifiyatRow = kaifiyat ? '<div class="row"><span><span class="lab">کیفیت: </span><span class="val">' + escHtml(kaifiyat) + '</span></span></div>' : "";
