@@ -1874,7 +1874,7 @@
         }).sort(function (a, b) { var ah = a._held || a._absent, bh = b._held || b._absent; if (ah !== bh) return ah ? 1 : -1; return (b._pct || 0) - (a._pct || 0); });
         var subjects = sheetSubjects(sorted);
         var pos = 0, prevPct = null, passCount = 0, pctSum = 0, bookFailCount = 0, heldCount = 0, absentCount = 0, attemptedCount = 0;
-        var body = "";
+        var body = "", gradeTexts = ["تقدیر"], kaifTexts = ["کیفیت"];
         sorted.forEach(function (r, idx) {
           var rowBg = "";
           if (st.tint) { rowBg = st.tint; } else if (st.alt && idx % 2 === 1) { rowBg = st.alt; }
@@ -1903,6 +1903,7 @@
           var totalCell = r._held ? "موقوف" : (r._absent ? "—" : r._g.total);
           var pctCell = (r._held || r._absent) ? "---" : pct.toFixed(1) + "%";
           var gradeCell = r._held ? "موقوف" : (r._absent ? "غیر حاضر" : (gradeOf(pct) + (posLabel ? " — " + posLabel : "")));
+          gradeTexts.push(gradeCell); kaifTexts.push(kaifiyat);
           cells += "<td>" + totalCell + "</td><td>" + pctCell + "</td><td>" + gradeCell + "</td><td class=\"col-kaif\">" + escHtml(kaifiyat) + "</td>";
           body += "<tr" + (failed ? ' class="fail"' : "") + (rowBg ? ' style="background:' + rowBg + '"' : "") + ">" + cells + "</tr>";
         });
@@ -1912,27 +1913,33 @@
         var headCells = "<th class=\"col-name\">نام</th><th class=\"col-father\">ولدیت</th>";
         subjects.forEach(function (sn) { headCells += "<th>" + escHtml(sn) + "</th>"; });
         headCells += "<th>مجموعہ</th><th>فیصد</th><th>تقدیر</th><th>کیفیت</th>";
-        // کالم چوڑائی مواد کے حساب سے: نام/ولدیت سب سے لمبے نام جتنے، کیفیت اتنی کہ رعایتی نوٹ ایک سطر میں آئے۔
-        var longest = function (vals) { var m = 0; vals.forEach(function (v) { m = Math.max(m, String(v || "").length); }); return m; };
-        var colPx = [Math.max(74, longest(sorted.map(function (r) { return r.name; })) * 11 + 18),
-                     Math.max(74, longest(sorted.map(function (r) { return r.father; })) * 11 + 18)];
-        subjects.forEach(function (sn) { colPx.push(Math.max(58, sn.length * 10.5 + 18)); });
-        colPx.push(68, 82, 176, 234); // مجموعہ، فیصد، تقدیر، کیفیت
+        // کالم چوڑائی مواد کے عین مطابق: اصل متن ناپ کر (canvas)، نام/ولدیت/کیفیت سب سے لمبے متن جتنے — فالتو جگہ نہیں۔
+        var measureCtx = null;
+        try { measureCtx = document.createElement("canvas").getContext("2d"); measureCtx.font = "700 16px Amiri, serif"; } catch (e) { measureCtx = null; }
+        var textW = function (s) { s = String(s || ""); return measureCtx ? measureCtx.measureText(s).width : s.length * 8; };
+        var widest = function (vals) { var m = 0; vals.forEach(function (v) { m = Math.max(m, textW(v)); }); return m; };
+        var colPx = [Math.max(64, widest(sorted.map(function (r) { return r.name; }).concat(["نام"])) + 18),
+                     Math.max(64, widest(sorted.map(function (r) { return r.father || "---"; }).concat(["ولدیت"])) + 18)];
+        subjects.forEach(function (sn) { colPx.push(Math.max(56, textW(sn) + 18, textW("غیر حاضر") + 18)); });
+        var gradeW = Math.max(90, widest(gradeTexts) + 18);
+        var kaifW = Math.min(320, Math.max(62, widest(kaifTexts) + 20));
+        colPx.push(66, 80, gradeW, kaifW); // مجموعہ، فیصد، تقدیر، کیفیت
         var target = 1062, sumPx = colPx.reduce(function (a, b) { return a + b; }, 0);
+        var tablePct = 100;
         if (sumPx < target) {
-          var extra = target - sumPx, kaifIdx = colPx.length - 1;
-          var toKaif = Math.min(extra * 0.55, 320 - colPx[kaifIdx]); colPx[kaifIdx] += toKaif; extra -= toKaif;
-          var toGrade = Math.min(extra * 0.25, 34); colPx[kaifIdx - 1] += toGrade; extra -= toGrade;
-          var rest = colPx.reduce(function (a, b) { return a + b; }, 0);
-          colPx = colPx.map(function (w) { return w + extra * (w / rest); });
+          // مواد صفحے سے کم ہو تو ٹیبل مواد کی چوڑائی پر درمیان میں — کوئی کالم نہیں پھیلتا۔
+          tablePct = Math.round(sumPx / target * 1000) / 10;
         } else if (sumPx > target) {
-          var mins = [62, 76, 166, 174]; // مجموعہ، فیصد، تقدیر، کیفیت کی کم از کم چوڑائی
+          // بھیڑ ہو تو کیفیت نوٹ ایک سطر میں محفوظ، باقی کالم سکڑتے ہیں۔
+          var mins = [60, 74, Math.min(gradeW, 164), kaifW]; // مجموعہ، فیصد، تقدیر، کیفیت کی کم از کم چوڑائی
           var tail = colPx.slice(-4).map(function (w, i) { return Math.max(mins[i], w * target / sumPx); });
           var others = sumPx - colPx.slice(-4).reduce(function (a, b) { return a + b; }, 0);
           var scale = (target - tail.reduce(function (a, b) { return a + b; }, 0)) / others;
           colPx = colPx.map(function (w, i) { return i >= colPx.length - 4 ? tail[i - (colPx.length - 4)] : w * scale; });
+          sumPx = target;
         }
-        var colgroup = "<colgroup>" + colPx.map(function (w) { return '<col style="width:' + (w / target * 100).toFixed(2) + '%" />'; }).join("") + "</colgroup>";
+        var colgroup = "<colgroup>" + colPx.map(function (w) { return '<col style="width:' + (w / sumPx * 100).toFixed(2) + '%" />'; }).join("") + "</colgroup>";
+        var tableStyle = tablePct < 100 ? ' style="width:' + tablePct + '%;margin-left:auto;margin-right:auto"' : "";
         var now = new Date();
         var dateStr = now.getDate() + "/" + (now.getMonth() + 1) + "/" + now.getFullYear();
         var schoolYear = meta.year === "1449ھ" ? "2027-2028" : "2026-2027";
@@ -1945,8 +1952,8 @@
           + '<div class="sheet-title">جامعہ مخزن العلوم بونستان پنجگور</div><div class="sheet-sub">نقشہ مجموعی نمبرات (رزلٹ شیٹ)</div></div>'
           + '<div class="sheet-rule"></div>'
           + '<div class="sheet-meta"><span>درجہ: ' + escHtml(meta.darja) + '</span><span>امتحان: ' + escHtml(meta.exam) + '</span><span>تعلیمی سال: ' + schoolYear + '</span><span>تاریخ: ' + dateStr + '</span></div>'
-          + '<table class="sheet-table">' + colgroup + '<tr style="background:' + stHead + ';color:' + stHeadText + '">' + headCells + "</tr>" + body + failRow + "</table>"
-          + '<table class="sheet-summary" style="background:' + stHead + ';color:' + stHeadText + '"><tr><td>کل طلباء: ' + sorted.length + '</td><td>کامیاب: ' + passCount + '</td><td>ناکام: ' + failCount + '</td>' + (heldCount ? '<td>موقوف: ' + heldCount + '</td>' : '') + (absentCount ? '<td>غیر حاضر: ' + absentCount + '</td>' : '') + '<td>مجموعی فیصد: ' + avg.toFixed(1) + '%</td></tr></table>'
+          + '<table class="sheet-table"' + tableStyle + '>' + colgroup + '<tr style="background:' + stHead + ';color:' + stHeadText + '">' + headCells + "</tr>" + body + failRow + "</table>"
+          + '<table class="sheet-summary"' + (tablePct < 100 ? ' style="width:' + tablePct + '%;margin-left:auto;margin-right:auto;background:' + stHead + ';color:' + stHeadText + '"' : ' style="background:' + stHead + ';color:' + stHeadText + '"') + '><tr><td>کل طلباء: ' + sorted.length + '</td><td>کامیاب: ' + passCount + '</td><td>ناکام: ' + failCount + '</td>' + (heldCount ? '<td>موقوف: ' + heldCount + '</td>' : '') + (absentCount ? '<td>غیر حاضر: ' + absentCount + '</td>' : '') + '<td>مجموعی فیصد: ' + avg.toFixed(1) + '%</td></tr></table>'
           + (function () { var n = ""; sorted.forEach(function (r) { if (r._held && r.note) n += '<div class="sheet-note">' + escHtml(r.name) + ' کا نتیجہ موقوف ہے — ' + escHtml(r.note) + '</div>'; }); return n; })()
           + '<div class="sheet-sign"><div>ناظم امتحانات</div><div>مہتمم صاحب</div></div></div></div>';
       }
