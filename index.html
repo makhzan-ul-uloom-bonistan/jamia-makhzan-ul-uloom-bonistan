@@ -1859,7 +1859,7 @@
         ".sheet-summary{width:100%;border-collapse:collapse;margin-top:14px;}",
         ".sheet-summary td{border:2.5px solid #000;padding:5px 8px;text-align:center;font-weight:700;font-size:16px;line-height:2;}",
         ".sheet-table tr,.sheet-summary,.sheet-summary td{print-color-adjust:exact;-webkit-print-color-adjust:exact;}",
-        ".sheet-sign{display:flex;justify-content:space-between;margin-top:48px;padding:0 44px;}",
+        ".sheet-sign{display:flex;justify-content:space-between;margin-top:48px;padding:0;}",
         ".sheet-sign div{font-family:'Amiri',serif;border-top:1.5px solid #000;padding-top:4px;font-weight:700;font-size:17px;line-height:2;min-width:150px;text-align:center;}",
         ".sheet-note{margin-top:12px;font-size:15px;font-weight:700;text-align:center;}",
         ".sheet.plain .wm{display:none;}",
@@ -1961,8 +1961,19 @@
         var target = 1040, sumPx = colPx.reduce(function (a, b) { return a + b; }, 0);
         var tablePct = 100, fontScale = 1;
         if (sumPx < target) {
-          // مواد صفحے سے کم ہو تو ٹیبل مواد کی چوڑائی پر درمیان میں — کوئی کالم نہیں پھیلتا۔
-          tablePct = Math.round(sumPx / target * 1000) / 10;
+          // مواد صفحے سے کم ہو (مثلاً جائزہ کی ایک کتاب) تو ٹیبل پورے صفحے کی چوڑائی پر پھیلتی ہے —
+          // اضافی چوڑائی نام/ولدیت/کتاب/تقدیر/کیفیت میں تقسیم، مجموعہ/فیصد نسبتاً تنگ رہتے ہیں۔
+          var extra = target - sumPx, nSubj = subjects.length;
+          var weights = colPx.map(function (w, i) {
+            if (i === 0 || i === 1) return 3;
+            if (i >= 2 && i < 2 + nSubj) return 2;
+            if (i === colPx.length - 1) return 3;
+            if (i === colPx.length - 2) return 2.5;
+            return 0.5;
+          });
+          var wSum = weights.reduce(function (a, b) { return a + b; }, 0);
+          colPx = colPx.map(function (w, i) { return w + extra * weights[i] / wSum; });
+          sumPx = target;
         } else if (sumPx > target) {
           // بھیڑ ہو تو پہلے کتابی نام دو سطروں میں (کالم تنگ، متن مکمل)، پھر کیفیت/تقدیر/نام سکڑتے ہیں؛ متن کٹتا نہیں۔
           var nSub = subjects.length;
